@@ -1,0 +1,4 @@
+Itapoã Parque · Onde fica? (WebGIS offline)
+Publicar: crie um repositório no GitHub, envie TODOS os arquivos desta pasta (mantendo a pasta lib) e ative Settings > Pages (branch main, pasta root).
+No celular: abra o link uma vez com internet, aguarde o selo "Mapa salvo no celular" e use "Adicionar à tela inicial". Depois funciona sem internet (o GPS continua funcionando).
+Para atualizar dados: troque data.js e aumente o número V em sw.js (itapoa-v2, v3...).
