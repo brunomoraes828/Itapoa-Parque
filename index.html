@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#26292d">
+<title>Itapoã Parque · Mapa dos condomínios</title>
+<meta name="description" content="Digite o número do condomínio e veja a quadra, o conjunto e a rota até a portaria. Funciona sem internet.">
+<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Itapoã Parque · Mapa dos condomínios">
+<meta property="og:description" content="Ache o condomínio, veja a rota até a portaria e use até sem internet. Mapa gratuito feito por um morador.">
+<meta property="og:url" content="https://brunomoraes828.github.io/Itapoa-Parque/"><meta property="og:image" content="https://brunomoraes828.github.io/Itapoa-Parque/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+@font-face{font-family:'Montserrat';src:url(montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font-family:'Montserrat',system-ui,sans-serif;color:#26292d;overflow:hidden}
+#topo{position:absolute;top:0;left:0;right:0;height:54px;background:#26292d;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:1000}
+#topo h1{font-size:15px;margin:0;font-weight:700;letter-spacing:.2px}
+#topo small{display:block;font-size:10px;font-weight:500;opacity:.7;margin-top:1px}
+#selo{font-size:10px;font-weight:600;background:#3a3f45;border-radius:12px;padding:5px 9px;white-space:nowrap}
+#selo.ok{color:#bfe8b0}#selo.off{color:#ffd48a}
+#map{position:absolute;top:54px;bottom:0;left:0;right:0;background:radial-gradient(circle at 50% 40%,#f7f5f0 0%,#f1eee6 100%);outline:none}
+.leaflet-container{font-family:'Montserrat',sans-serif;background:transparent}
+#busca{position:absolute;top:64px;left:10px;right:10px;z-index:1000}
+#busca input{width:100%;height:44px;border:0;border-radius:22px;padding:0 18px;font:600 14px 'Montserrat';box-shadow:0 2px 10px rgba(0,0,0,.18);background:#fff;color:#26292d;outline:none}
+#res{background:#fff;border-radius:14px;margin-top:6px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-height:42vh;overflow:auto;display:none}
+#res div{padding:11px 16px;font-size:13px;font-weight:600;border-bottom:1px solid #f0e8da;display:flex;justify-content:space-between;gap:8px}
+#res div:last-child{border:0}#res span{font-weight:500;opacity:.65}
+#chips{position:absolute;top:116px;left:10px;right:10px;z-index:900;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;border:0;border-radius:16px;padding:7px 13px;font:700 12px 'Montserrat';background:#fffdf8;color:#26292d;box-shadow:0 1px 5px rgba(0,0,0,.15)}
+.chip.on{background:#26292d;color:#fff}
+.fab{position:absolute;right:10px;z-index:900;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.25);font:800 15px 'Montserrat';color:#26292d}
+#bGps{bottom:calc(var(--base,56px) + 48px)}#bSobre{bottom:var(--base,56px)}
+#bMapa{bottom:calc(var(--base,56px) + 96px)}
+#menuMapa{position:absolute;right:64px;bottom:calc(var(--base,56px) + 96px);z-index:950;background:#fff;border-radius:14px;box-shadow:0 3px 14px rgba(0,0,0,.28);padding:6px;display:none;width:230px;max-height:70vh;overflow:auto}
+#menuMapa button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;font:700 12px 'Montserrat';color:#26292d}
+#menuMapa button small{display:block;font-weight:500;opacity:.6;margin-top:2px}
+#menuMapa button.on{background:#f3ead9}
+#menuMapa button:disabled{opacity:.35}
+#bGps.on{background:#2f80ed;color:#fff}
+#ficha{position:absolute;left:0;right:0;bottom:0;z-index:1100;background:#fffdf8;border-radius:20px 20px 0 0;box-shadow:0 -4px 22px rgba(0,0,0,.25);padding:12px 16px calc(12px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s}
+#ficha.aberta{transform:none}
+#ficha .x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:22px;color:#888}
+#ficha h2{margin:0;font-size:18px;font-weight:800}
+#ficha .sub{display:block;font-size:12.5px;font-weight:600;opacity:.65;margin:1px 0 4px}body.eqf .linha{display:none}
+#ficha .alca{width:38px;height:4px;border-radius:2px;background:#d8cfbd;margin:-4px auto 8px}
+.linha{display:none!important}
+#ficha .modos button{font-size:0;padding:6px 2px}#ficha .modos button b{font-size:19px}
+#ficha .btn.v{padding:14px 8px;font-size:14px;box-shadow:0 2px 8px rgba(47,128,237,.35)}
+#hint{position:absolute;left:50%;top:170px;transform:translateX(-50%);z-index:1000;background:#26292d;color:#fff;border-radius:20px;padding:9px 16px;font:700 12.5px 'Montserrat';box-shadow:0 3px 12px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .4s;white-space:nowrap}#hint.on{opacity:1}
+#ficha .rota{font-size:12.5px;font-weight:600;color:#2f6fd0;margin:6px 0 8px;min-height:0}#ficha .rota:empty{display:none}
+.linha{display:flex;gap:8px;margin:6px 0}
+.linha div{flex:1;background:#f3ead9;border-radius:10px;padding:5px 10px;display:flex;align-items:baseline;justify-content:space-between}
+.linha b{display:inline;font-size:10px;font-weight:700;letter-spacing:.6px;opacity:.55;text-transform:uppercase}
+.linha span{font-size:15px;font-weight:800}
+.modos{display:flex;gap:6px;margin:6px 0 0}
+.modos button{flex:1;border:0;border-radius:12px;padding:5px 2px;font:700 10.5px 'Montserrat';background:#f3ead9;color:#26292d;line-height:1.3}
+.modos button b{display:block;font-size:15px;line-height:1.1}
+.modos button.on{background:#e8630a;color:#fff;box-shadow:0 2px 6px rgba(232,99,10,.4)}
+#nav{display:none;position:absolute;top:62px;left:10px;right:10px;z-index:1200;background:#26292d;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#nav .g{font-size:26px;line-height:1;float:left;margin-right:12px;width:34px;text-align:center}
+#nav .t{font-size:16px;font-weight:800}#nav .sb{font-size:12.5px;font-weight:600;opacity:.8;margin-top:3px}
+body.nav #nav{display:block}body.nav #busca,body.nav #chips,body.nav .linha{display:none}
+.btn.s{background:#f3ead9;color:#26292d;flex:0 0 auto}.btn.v{background:#2f80ed;color:#fff}
+body.nav #bRota,body.nav #bIni{display:none}#bFim{display:none}body.nav #bFim{display:block}
+.btns{display:flex;gap:8px;margin-top:8px}
+.btn{flex:1;border:0;border-radius:14px;padding:13px 8px;font:700 13px 'Montserrat';text-align:center;text-decoration:none}
+.p{background:#26292d;color:#fff}.s{background:#ece0cb;color:#26292d}
+#sobre{position:absolute;inset:54px 0 0 0;z-index:1200;background:#fffdf8;overflow:auto;padding:18px 18px 40px;display:none}
+#sobre h3{font-size:15px;margin:20px 0 6px;font-weight:800}
+#sobre p,#sobre li{font-size:13px;line-height:1.55;font-weight:500}
+#sobre ul{padding-left:18px;margin:4px 0}
+.caixa{background:#f3ead9;border-radius:14px;padding:14px;margin-top:8px}
+.rod{font-size:11px;opacity:.6;margin-top:22px;line-height:1.5}
+.lab{font:800 var(--nf,12px) 'Montserrat';color:#26292d;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap;pointer-events:none}
+.semgrp .grp{display:none}
+.rua{position:absolute;white-space:nowrap;font:700 10px 'Montserrat';letter-spacing:.4px;color:#5a4a2c;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;transform-origin:center}
+
+.grp{display:none!important;font:800 18px 'Montserrat';color:#26292d;opacity:.16;text-align:center;line-height:1.15;white-space:nowrap;pointer-events:none}
+.grp small{display:block;font-size:10px;font-weight:700;opacity:.75}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
+.ent{width:18px;height:18px;border-radius:5px;background:#26292d;border:2px solid #fff;color:#fff;font:800 9px/14px 'Montserrat';text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.eq{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.eqv{position:absolute;left:0;top:0;width:var(--ei,22px);height:var(--ei,22px);transform:translate(-50%,-50%);border-width:1.5px}
+.eqv svg{width:62%;height:62%}
+.pino{width:calc(var(--ei,22px)*.85);height:auto}
+.eqnome{background:rgba(255,255,255,.92);border:0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);font:700 10px 'Montserrat';color:#26292d;padding:2px 6px}
+.eqnome:before{display:none}
+.leaflet-popup-content{font:500 12px/1.5 'Montserrat';margin:12px 14px}
+.eu{width:18px;height:18px;border-radius:50%;background:#2f80ed;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,128,237,.25)}
+.pino{width:26px;height:36px}
+</style>
+</head>
+<body>
+<div id="topo"><div><h1>Itapoã Parque</h1></div><div id="selo" class="off">Preparando modo offline…</div></div>
+<div id="map"></div>
+<div id="busca"><input id="q" type="search" placeholder="Pesquise aqui" autocomplete="off" inputmode="search"><div id="res"></div></div>
+<div id="chips"></div>
+<button class="fab" id="bGps" aria-label="Minha localização"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.800" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+<button class="fab" id="bMapa" aria-label="Camadas e legenda"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5z"/><path d="M3 12.500l9 5 9-5"/><path d="M3 16.500l9 5 9-5"/></svg></button>
+<div id="menuMapa"></div>
+<button class="fab" id="bSobre" aria-label="Sobre o mapa">i</button>
+<div id="ficha"><button class="x" id="fx" aria-label="Fechar">×</button><h2 id="fN"></h2><div class="sub" id="fS"></div>
+<div class="linha"><div><b>Quadra</b><span id="fQ"></span></div><div><b>Conjunto</b><span id="fC"></span></div></div>
+<div class="modos" id="modos"></div>
+<div class="rota" id="fR"></div>
+<div class="btns"><button class="btn s" id="bRota">Ver rota</button><button class="btn v" id="bIni">▶ Iniciar trajeto</button><button class="btn p" id="bFim">Encerrar trajeto</button></div></div>
+<div id="hint">Toque em um condomínio ou local desejado</div>
+<div id="nav"><div class="g" id="nG">⬆</div><div class="t" id="nT"></div><div class="sb" id="nS"></div></div>
+
+<div id="sobre">
+<h3 style="margin-top:0">Como ler o endereço</h3>
+<p>No Itapoã Parque o endereço oficial é <b>Quadra + Conjunto + Lote</b>. As quadras são numeradas de sul para norte (301/302, 401/402, 501/502, 601/602): o final <b>1</b> fica a oeste e o final <b>2</b> a leste. Os conjuntos são numerados de oeste para leste (Conjunto 1 mais perto da DF-001). <b>QD</b> é Quadra e <b>CJ</b> é Conjunto. O número popular do condomínio (08 a 76) não segue a ordem das quadras, por isso o mapa mostra os dois.</p>
+<h3>Fontes dos dados</h3>
+<ul>
+<li>Condomínios, quadras e conjuntos: <b>GeoPortal DF / SEDUH</b> (projeto URB/MDE/NGB 057/2013) e levantamento próprio.</li>
+<li>Ruas e alguns equipamentos: <b>© colaboradores do OpenStreetMap</b> (licença ODbL).</li>
+<li>Equipamentos públicos: OpenStreetMap, GeoPortal DF e levantamento próprio. A fonte de cada um aparece ao tocar no ícone.</li>
+<li>Fundos opcionais (só com internet): mapa de ruas <b>© colaboradores do OpenStreetMap</b> e imagens de satélite <b>© Esri, Maxar, Earthstar Geographics</b>. São apenas visualização: nenhum dado do mapa foi desenhado a partir deles.</li>
+<li>Processamento: QuickOSM e QGIS. Imagens de satélite foram usadas só como referência visual, não como fonte de dados.</li>
+</ul>
+<h3>Sugestões e correções</h3>
+<div class="caixa"><b>Não encontrou o condomínio que procurava?</b><p style="margin:6px 0 10px">Conte para a gente: número, quadra e o que está errado ou faltando.</p>
+<a class="btn p" style="display:block" id="mail" href="#">Enviar sugestão</a><p style="margin:10px 0 0;font-size:12px">ou escreva para <b>brunomoraes98_@outlook.com</b></p></div>
+<h3>Atenção</h3>
+<p>As rotas de bicicleta, moto e carro são estimativas feitas com o tipo de cada rua. O mapa ainda não sabe de mão única, lombadas ou ruas fechadas: vale sempre seguir a sinalização local.</p>
+<p>Este é um mapa colaborativo, ainda em construção. Em algumas partes (quadras 302 e 402, no sul e no leste) as ruas ainda não estão no mapa. Ali o caminho mostrado é só uma ideia aproximada, desenhada em pontinhos mais finos: confira no local. Dois condomínios da QD 302 ainda estão sem número.</p>
+<h3>Privacidade</h3>
+<p>Este mapa não tem cadastro, não usa cookies e não guarda nem envia dados pessoais. Sua localização (GPS) só é usada no próprio celular para mostrar onde você está e traçar a rota, e não sai do aparelho. Se você escolher os mapas "Ruas" ou "Satélite", as imagens são baixadas de servidores externos (OpenStreetMap e Esri), que podem registrar o acesso, como acontece em qualquer site. O mapa simples não faz isso. O endereço do site fica hospedado no GitHub Pages.</p>
+<p>As <b>paradas de ônibus</b> ainda não estão no mapa. O ícone de ônibus (Transporte) na legenda já está pronto e vai aparecer quando elas forem acrescentadas.</p>
+<div class="rod">Mapa colaborativo em construção · dados em conferência · última atualização dez/2026 · Por Bruno Moraes</div>
+<button class="btn s" style="margin-top:14px;width:100%" id="sFecha">Voltar ao mapa</button>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script src="data.js"></script>
+<script>
+(function(){
+var D=window.DADOS;
+var map=L.map('map',{zoomControl:false,attributionControl:false,minZoom:14,maxZoom:20,zoomSnap:.5,preferCanvas:false});
+L.control.attribution({prefix:false,position:'bottomleft'}).addTo(map).addAttribution('© colaboradores do OpenStreetMap · GeoPortal DF');
+var lim=L.geoJSON(D.limite,{style:{color:'#9a8660',weight:2,dashArray:'6 5',fill:false}}).addTo(map);
+map.fitBounds(lim.getBounds());
+map.setMaxBounds(lim.getBounds().pad(.6));
+
+// ruas
+var paneR=map.createPane('ruas');paneR.style.zIndex=300;
+var NAOCARRO=['footway','path','steps','pedestrian','cycleway','track'];
+var vias=[],nomes={};
+function reg(l,w,casing){vias.push({l:l,w:w,c:casing});}
+D.ruas.forEach(function(r){
+ var ll=r.c.map(function(p){return [p[1],p[0]]});
+ if(r.h==='proposed'){reg(L.polyline(ll,{pane:'ruas',color:'#b9a47c',weight:3,dashArray:'6 5',interactive:false}).addTo(map),3,false);return}
+ var ped=NAOCARRO.indexOf(r.h)>=0;
+ if(ped){reg(L.polyline(ll,{pane:'ruas',color:'#b49b72',weight:1.4,dashArray:'2 4',interactive:false}).addTo(map),1.4,false);return}
+ if(r.h==='construction'){reg(L.polyline(ll,{pane:'ruas',color:'#b49b72',weight:2,dashArray:'5 5',interactive:false}).addTo(map),2,false);return}
+ var principal=(r.h==='primary'||r.h==='primary_link'||r.h==='tertiary'||(r.n&&r.n.indexOf('Avenida')===0));
+ var w=principal?11:(r.h==='service'?4:8);
+ var cs=principal?'#c79a2e':'#a6926d',fl=principal?'#ffe08a':(r.h==='service'?'#fffaf0':'#ffffff');
+ reg(L.polyline(ll,{pane:'ruas',color:cs,weight:w+3,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map),w+3,true);
+ vias.push({l:L.polyline(ll,{pane:'ruas',color:fl,weight:w,lineCap:'round',lineJoin:'round',interactive:false}).addTo(map),w:w,fillOf:true});
+ if(r.n&&r.n.indexOf('Condomínio del Lago')<0){var d=0;for(var i=1;i<ll.length;i++)d+=Math.abs(ll[i][0]-ll[i-1][0])+Math.abs(ll[i][1]-ll[i-1][1]);
+  if(!nomes[r.n]||d>nomes[r.n].d)nomes[r.n]={d:d,ll:ll,p:principal}}
+});
+// os fios ficam na ordem certa: contornos primeiro
+vias.filter(function(v){return v.c}).forEach(function(v){v.l.bringToBack()});
+function escala(){var z=map.getZoom(),f=Math.max(.55,Math.min(2.4,Math.pow(2,(z-17)/1.6)));
+ vias.forEach(function(v){v.l.setStyle({weight:Math.max(1,v.w*f)})})}
+map.on('zoomend',escala);
+// nomes de ruas
+var paneN=map.createPane('nomesruas');paneN.style.zIndex=470;paneN.style.pointerEvents='none';
+var rotulosRua=[];
+Object.keys(nomes).forEach(function(n){var o=nomes[n],ll=o.ll,m=Math.floor((ll.length-1)/2),a=ll[m],b=ll[Math.min(m+1,ll.length-1)];
+ var c=L.latLng((a[0]+b[0])/2,(a[1]+b[1])/2);
+ var dx=(b[1]-a[1])*Math.cos(a[0]*Math.PI/180),dy=b[0]-a[0],ang=-Math.atan2(dy,dx)*180/Math.PI;if(ang>90||ang<-90)ang+=180;
+ var mk=L.marker(c,{pane:'nomesruas',interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="rua" style="transform:translate(-50%,-50%) rotate('+ang+'deg)">'+n.replace('Estrada Parque','Estr. Parque')+'</div>'})}).addTo(map);
+ rotulosRua.push(mk)});
+function mostraRuas(){var z=map.getZoom();rotulosRua.forEach(function(m){var e=m.getElement();if(e)e.style.display=z>=16?'block':'none'})}
+map.on('zoomend',mostraRuas);
+
+// condomínios
+function banda(q){var n=parseInt((q||'').replace(/\D/g,'')[0]);return n}
+var CORES={6:'#b19ad9',5:'#8db2e6',4:'#bfe0b3',3:'#f6c48d'};
+var paneC=map.createPane('cond');paneC.style.zIndex=400;
+var paneL=map.createPane('rot');paneL.style.zIndex=450;paneL.style.pointerEvents='none';
+var camadaC=L.layerGroup().addTo(map),itens=[],sel=null;
+var OP=.9;
+function estilo(it,s){return s?{fillColor:'#ffd84d',fillOpacity:.95,color:'#d62828',weight:3}:{fillColor:CORES[it.b]||'#bbb',fillOpacity:OP,color:'#fff',weight:1.5}}
+D.condos.features.forEach(function(f,ix){
+ var p=f.properties,b=banda(p.Quadra);
+ var lay=L.geoJSON(f,{pane:'cond',style:function(){return estilo({b:b},false)}});
+ var c=lay.getBounds().getCenter();
+ var en=D.entradas&&D.entradas[ix]?L.latLng(D.entradas[ix][1],D.entradas[ix][0]):c;var enN=D.entNode?D.entNode[ix]:null;
+ var it={f:f,p:p,b:b,lay:lay,c:c,ent:en,entNode:enN,num:p.n,qd:p.Quadra,cj:p.Conjunto,nome:p.Nome};
+ lay.on('click',function(e){L.DomEvent.stopPropagation(e);abrir(it,false)});
+ it.lab=L.marker(c,{pane:'rot',interactive:false,icon:L.divIcon({className:'',html:'<div class="lab">'+(p.n||'?')+'</div>',iconSize:[34,16],iconAnchor:[17,8]})});
+ itens.push(it);
+});
+var paneG=map.createPane('grupos');paneG.style.zIndex=445;paneG.style.pointerEvents='none';
+var grupos={};itens.forEach(function(i){var k=i.qd+'|';(grupos[k]=grupos[k]||[]).push(i)});
+var gMarks=Object.keys(grupos).map(function(k){var g=grupos[k],b=L.featureGroup(g.map(function(i){return i.lay})).getBounds().getCenter(),p=k.split('|');
+ var m=L.marker(b,{pane:'grupos',interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div class="grp" style="transform:translate(-50%,-50%)">'+p[0]+'</div>'})});m._k=k;m._g=g;return m});
+function desenhar(filtro){
+ camadaC.clearLayers();
+ itens.forEach(function(it){if(filtro&&it.b!==filtro)return;camadaC.addLayer(it.lay);camadaC.addLayer(it.lab)});
+ gMarks.forEach(function(m){if(!filtro||m._g[0].b===filtro)camadaC.addLayer(m)});grupoVis();
+}
+desenhar(0);
+var areaC=L.featureGroup(itens.map(function(i){return i.lay})).getBounds();
+map.fitBounds(areaC.pad(.12),{paddingTopLeft:[0,130]});
+function grupoVis(){document.getElementById('map').classList.toggle('semgrp',map.getZoom()>=15.5)}
+function rotulos(){var z=map.getZoom(),nf=Math.max(7.5,Math.min(15,7.5+(z-14.5)*2.2));var m=document.getElementById('map');m.style.setProperty('--nf',nf.toFixed(1)+'px');m.style.setProperty('--ei',Math.max(16,Math.min(28,14+(z-14.5)*3)).toFixed(0)+'px');grupoVis();escala();mostraRuas()}
+map.on('zoomend',rotulos);rotulos();
+
+// equipamentos
+var ICO={
+ 'Saúde':function(c){return '<path d="M10 4.5h4v5.500h5.500v4H14v5.500h-4V14H4.500v-4H10z" fill="#fff"/>'},
+ 'Educação':function(c){return '<path d="M12 4 2 9l10 5 8-4v6.500h2V9z" fill="#fff"/><path d="M6 13.500v3.500c0 1.600 2.700 3 6 3s6-1.400 6-3v-3.500l-6 3z" fill="#fff"/>'},
+ 'Assistência social':function(c){return '<path d="M12 20.500S3.800 15.300 3.800 9.800A4.400 4.400 0 0 1 12 7.700a4.400 4.400 0 0 1 8.200 2.100c0 5.500-8.200 10.700-8.200 10.700z" fill="#fff"/>'},
+ 'Segurança':function(c){return '<path d="M12 3 4.500 6v6c0 4.800 3.200 7.700 7.500 9 4.300-1.300 7.500-4.200 7.500-9V6z" fill="#fff"/>'},
+ 'Lazer e esporte':function(c){return '<circle cx="12" cy="12" r="8" fill="#fff"/><path d="M12 4v16M4 12h16M6.200 6.200c3.500 3 8.100 3 11.600 0M6.200 17.800c3.500-3 8.100-3 11.600 0" stroke="'+c+'" stroke-width="1.400" fill="none"/>'},
+ 'Transporte':function(c){return '<rect x="5" y="3.500" width="14" height="14" rx="2.500" fill="#fff"/><rect x="7" y="6" width="10" height="5.500" rx="1" fill="'+c+'"/><circle cx="8.500" cy="14.500" r="1.200" fill="'+c+'"/><circle cx="15.500" cy="14.500" r="1.200" fill="'+c+'"/><rect x="6.500" y="17.500" width="2.500" height="3" fill="#fff"/><rect x="15" y="17.500" width="2.500" height="3" fill="#fff"/>'},
+ 'Academia':function(c){return '<rect x="2" y="9" width="2.600" height="6" rx="1" fill="#fff"/><rect x="4.600" y="6.500" width="3" height="11" rx="1.200" fill="#fff"/><rect x="7.600" y="11" width="8.800" height="2" fill="#fff"/><rect x="16.400" y="6.500" width="3" height="11" rx="1.200" fill="#fff"/><rect x="19.400" y="9" width="2.600" height="6" rx="1" fill="#fff"/>'},
+ 'Outros':function(c){return '<circle cx="12" cy="12" r="4.500" fill="#fff"/>'}
+};
+var EQ={'Academia':'#2e9e5b','Saúde':'#d64545','Educação':'#3f7fd0','Assistência social':'#8e6bc9','Segurança':'#4a5560','Lazer e esporte':'#2e9e5b','Transporte':'#1e8a8a','Outros':'#777'};
+function icone(cat,tam){var k=ICO[cat]?cat:'Outros',c=EQ[k];
+ if(tam)return '<div class="eq" style="width:'+tam+'px;height:'+tam+'px;background:'+c+'"><svg viewBox="0 0 24 24" width="'+(tam-8)+'" height="'+(tam-8)+'">'+ICO[k](c)+'</svg></div>';
+ return '<div class="eq eqv" style="background:'+c+'"><svg viewBox="0 0 24 24">'+ICO[k](c)+'</svg></div>'}
+var paneE=map.createPane('equip');paneE.style.zIndex=600;
+var eqMarks=[],eqItens=[];
+D.equip.features.forEach(function(f){
+ var p=f.properties,g=f.geometry.coordinates;
+ var m=L.marker([g[1],g[0]],{pane:'equip',icon:L.divIcon({className:'',html:icone(/academia/i.test(p.Nome)?'Academia':p.Categoria),iconSize:[0,0]})}).addTo(map);
+ m.bindTooltip(p.Nome,{permanent:true,direction:'bottom',offset:[0,10],className:'eqnome'});
+ var ll=L.latLng(g[1],g[0]),it={eq:true,nome:p.Nome,qd:p.Categoria,cj:(p['Referência']||''),c:ll,ent:ll,entNode:null,lay:{setStyle:function(){},bringToFront:function(){}}};
+ m.on('click',function(e){L.DomEvent.stopPropagation(e);abrir(it,false)});
+ eqItens.push(it);eqMarks.push(m)});
+function nomesEq(){var on=map.getZoom()>=17;eqMarks.forEach(function(m){var t=m.getTooltip();if(t&&t._container)t._container.style.display=on?'block':'none'})}
+map.on('zoomend',nomesEq);setTimeout(nomesEq,0);
+
+// chips
+var chipsEl=document.getElementById('chips');
+[['Todos',0],['QD 3xx',3],['QD 4xx',4],['QD 5xx',5]].forEach(function(c,i){
+ var b=document.createElement('button');b.className='chip'+(i?'':' on');b.innerHTML=(c[1]?'<span class="dot" style="background:'+CORES[c[1]]+'"></span>':'')+c[0];
+ b.onclick=function(){[].forEach.call(chipsEl.children,function(x){x.classList.remove('on')});b.classList.add('on');desenhar(c[1]);if(sel&&c[1]&&sel.b!==c[1])fechar()};
+ chipsEl.appendChild(b)});
+
+// ficha
+var nav=false,navT=0,navP=null,fich=document.getElementById('ficha'),rotaL=null,rotaTemp=null,pino=null,entMk=null;
+function $(i){return document.getElementById(i)}
+function abrir(it,voar){
+ if(sel)sel.lay.setStyle(estilo(sel,false));
+ sel=it;it.lay.setStyle(estilo(it,true));it.lay.bringToFront();
+ document.body.classList.toggle('eqf',!!it.eq);$('fN').textContent=it.nome;$('fS').textContent=it.eq?it.qd+(it.cj?' · '+it.cj:''):it.qd+' · '+it.cj;$('fQ').textContent=it.qd.replace('QD ','');$('fC').textContent=it.cj.replace('CJ ','');
+ $('fR').textContent='';
+ fich.classList.add('aberta');document.documentElement.style.setProperty('--base',(fich.offsetHeight+16)+'px');
+ if(pino)map.removeLayer(pino);
+ pino=L.marker(it.c,{pane:'equip',interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],html:'<div style="position:absolute;transform:translate(-50%,-135%)"><svg class="pino" viewBox="0 0 26 36"><path d="M13 1C6.4 1 1 6.3 1 12.8 1 21.7 13 35 13 35s12-13.300 12-22.200C25 6.300 19.600 1 13 1z" fill="#d62828" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="4.500" fill="#fff"/></svg></div>'})}).addTo(map);
+ limparRota();
+ if(entMk){map.removeLayer(entMk);entMk=null}
+ if(it.ent.distanceTo(it.c)>3)entMk=L.marker(it.ent,{pane:'equip',interactive:false,icon:L.divIcon({className:'',html:'<div class="ent">&#8594;</div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
+ if(voar!==false)map.flyTo(it.c,Math.max(map.getZoom(),17.5),{duration:.6});
+}
+(function(){var h=document.getElementById('hint');try{if(localStorage.getItem('itapoa-dica'))return;localStorage.setItem('itapoa-dica','1')}catch(e){}
+ setTimeout(function(){h.classList.add('on')},800);setTimeout(function(){h.classList.remove('on')},7000)})();
+
+function fechar(){fich.classList.remove('exp');if(nav){nav=false;document.body.classList.remove('nav')}fich.classList.remove('aberta');document.documentElement.style.setProperty('--base','56px');if(sel){sel.lay.setStyle(estilo(sel,false));sel=null}if(pino){map.removeLayer(pino);pino=null}if(entMk){map.removeLayer(entMk);entMk=null}limparRota()}
+$('fx').onclick=fechar;map.on('click',function(){if(!nav&&fich.classList.contains('aberta'))fechar()});
+function limparRota(){if(rotaL){map.removeLayer(rotaL);rotaL=null}}
+
+// busca
+var q=$('q'),res=$('res');
+function norm(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+q.addEventListener('input',function(){
+ var t=norm(q.value).trim();res.innerHTML='';if(!t){res.style.display='none';return}
+ var d=t.replace(/\D/g,''),out=[];
+ if(d.length===3){var qs=itens.filter(function(i){return i.qd.replace(/\D/g,'')===d});
+  if(qs.length)out.push({t:'Quadra '+d,s:qs.length+' condomínios',fn:function(){var g=L.featureGroup(qs.map(function(i){return i.lay}));map.flyToBounds(g.getBounds().pad(.2),{duration:.6})}})}
+ if(d&&d.length<3){itens.filter(function(i){return i.num&&(parseInt(i.num)===parseInt(d)||(d.length===1&&i.num.replace(/^0/,'')[0]===d))}).sort(function(a,b){return a.num-b.num}).forEach(function(i){out.push({t:i.nome,s:i.qd+' · '+i.cj,fn:function(){abrir(i)}})})}
+ else if(!d||t.indexOf('sem')===0){itens.filter(function(i){return norm(i.nome).indexOf(t)>=0}).forEach(function(i){out.push({t:i.nome,s:i.qd+' · '+i.cj,fn:function(){abrir(i)}})})}
+ var qm=t.match(/(\d{3}).*?(\d)$/);
+ eqItens.forEach(function(it){if(norm(it.nome).indexOf(t)>=0||norm(it.qd).indexOf(t)>=0){out.push({t:it.nome,s:it.qd,fn:function(){abrir(it)}})}});
+ if(!out.length)out.push({t:'Nada encontrado',s:'tente só o número',fn:function(){}});
+ out.slice(0,12).forEach(function(o){var e=document.createElement('div');e.innerHTML='<b>'+o.t+'</b><span>'+o.s+'</span>';e.onclick=function(){res.style.display='none';q.blur();o.fn()};res.appendChild(e)});
+ res.style.display='block'});
+map.on('click',function(){res.style.display='none'});
+
+// GPS
+var eu=null,euMk=null,watch=null;
+$('bGps').onclick=function(){
+ if(!navigator.geolocation){alert('Seu aparelho não oferece localização.');return}
+ if(watch!==null){if(eu)map.flyTo(eu,18,{duration:.5});return}
+ watch=navigator.geolocation.watchPosition(function(p){
+  eu=L.latLng(p.coords.latitude,p.coords.longitude);prec=p.coords.accuracy||15;$('bGps').classList.add('on');
+  if(!euMk){euMk=L.marker(eu,{pane:'equip',interactive:false,icon:L.divIcon({className:'',html:'<div class="eu"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
+   if(lim.getBounds().pad(.3).contains(eu))map.flyTo(eu,17.5,{duration:.6});else alert('Você parece estar fora do Itapoã Parque. A localização será mostrada mesmo assim.')}
+  else euMk.setLatLng(eu);
+  if(nav)navTick()},function(){watch=null;alert('Não foi possível obter a localização. Verifique a permissão do GPS.')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
+
+// grafo e rota
+var NO=D.grafo.nodes,ED=D.grafo.edges,LAT0=-15.735,KX=111320*Math.cos(LAT0*Math.PI/180),KY=110574;
+function xy(ll){return [ll[1]*KX,ll[0]*KY]}
+var P=NO.map(function(n){return [n[0]*KX,n[1]*KY]});
+var VIRT={};var adjM={1:NO.map(function(){return []}),2:NO.map(function(){return []}),4:NO.map(function(){return []})};
+var MODOS={pe:{b:1,v:80,t:'a pé',n:'A pé'},bike:{b:2,v:230,t:'de bicicleta',n:'Bicicleta'},moto:{b:4,v:450,t:'de moto',n:'Moto'},carro:{b:4,v:400,t:'de carro',n:'Carro'}};
+ED.forEach(function(e,i){var a=P[e[0]],b=P[e[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=e[3]===undefined?7:e[3];if(e[2]){VIRT[e[0]+'-'+e[1]]=1;VIRT[e[1]+'-'+e[0]]=1;d*=1.6}
+ [1,2,4].forEach(function(bit){if(m&bit){adjM[bit][e[0]].push([e[1],d]);adjM[bit][e[1]].push([e[0],d])}})});
+function snap(ll,bit){
+ var p=xy([ll.lat,ll.lng]),best=null;
+ ED.forEach(function(e,i){if(e[2]||!(e[3]&bit))return;var a=P[e[0]],b=P[e[1]],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=L2?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+  var qx=a[0]+t*dx,qy=a[1]+t*dy,d=Math.hypot(p[0]-qx,p[1]-qy);if(!best||d<best.d)best={d:d,i:i,t:t,q:[qx,qy],a:e[0],b:e[1],len:Math.sqrt(L2)}});
+ return best}
+function toLL(q){return [q[1]/KY,q[0]/KX]}
+function opcoes(ll,no,bit){
+ if(no!==undefined&&no!==null&&no>=0)return {l:[[no,0]],q:null,d:0};
+ var s=snap(ll,bit);return {l:[[s.a,s.t*s.len],[s.b,(1-s.t)*s.len]],q:s.q,d:s.d,i:s.i,t:s.t,len:s.len}}
+function dijk(S,T,dir,bit){
+ var dist={},prev={},done={},fila=[[0,-1]];dist[-1]=0;
+ var tm={};T.l.forEach(function(x){if(tm[x[0]]===undefined||x[1]<tm[x[0]])tm[x[0]]=x[1]});
+ function viz(u){
+  if(u===-1){var r=S.l.slice();if(dir!==null)r.push([-2,dir]);return r}
+  var r=adjM[bit][u].slice();if(tm[u]!==undefined)r.push([-2,tm[u]]);return r}
+ while(fila.length){
+  var mi=0;for(var i=1;i<fila.length;i++)if(fila[i][0]<fila[mi][0])mi=i;
+  var c=fila.splice(mi,1)[0],u=c[1];if(done[u])continue;done[u]=1;if(u===-2)break;
+  viz(u).forEach(function(v){var nd=c[0]+v[1];if(dist[v[0]]===undefined||nd<dist[v[0]]){dist[v[0]]=nd;prev[v[0]]=u;fila.push([nd,v[0]])}})}
+ if(dist[-2]===undefined)return null;
+ var path=[],u=-2;while(u!==undefined){path.push(u);u=prev[u]}path.reverse();return {d:dist[-2],path:path}}
+function rotear(de,para,no,nd,modo){
+ var bit=MODOS[modo||'pe'].b;
+ var S=opcoes(de,no,bit),T=opcoes(para,nd,bit);
+ var dir=(S.q&&T.q&&S.i===T.i)?Math.abs(S.t-T.t)*S.len:null;
+ var r=dijk(S,T,dir,bit);
+ if(!r||S.d>600||T.d>900){return {solido:[],tracejado:[[de,para]],dist:de.distanceTo(para),aprox:true,ladoFim:0,saltos:0}}
+ var ids=r.path,pts=[];
+ ids.forEach(function(u){pts.push(u===-1?(S.q?toLL(S.q):[de.lat,de.lng]):u===-2?(T.q?toLL(T.q):[para.lat,para.lng]):[NO[u][1],NO[u][0]])});
+ var sol=[],trac=[],atual=[pts[0]],virt=false,saltos=0;
+ for(var i=1;i<ids.length;i++){
+  var v=ids[i-1]>=0&&ids[i]>=0&&VIRT[ids[i-1]+'-'+ids[i]];v=!!v;
+  if(i===1){virt=v}
+  if(v!==virt){(virt?trac:sol).push(atual);atual=[pts[i-1]];virt=v}
+  if(v)saltos++;
+  atual.push(pts[i])}
+ (virt?trac:sol).push(atual);
+ var dist=0;for(var k=1;k<pts.length;k++)dist+=L.latLng(pts[k-1]).distanceTo(L.latLng(pts[k]));
+ var extra=[];
+ if(S.q&&S.d>3){extra.push([de,L.latLng(pts[0])]);dist+=S.d}
+ if(T.q&&T.d>3){extra.push([L.latLng(pts[pts.length-1]),para]);dist+=T.d}
+ return {solido:sol,tracejado:trac.concat(extra),dist:dist,aprox:false,ladoFim:T.d,saltos:saltos,pts:pts}}
+function fmt(m){return m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':Math.round(m)+' m'}
+var modoAtual='pe';
+(function(){var el=document.getElementById('modos');[['pe','🚶','A pé'],['bike','🚲','Bicicleta'],['moto','🛵','Moto'],['carro','🚗','Carro']].forEach(function(m){var b=document.createElement('button');b.className=m[0]==='pe'?'on':'';b.innerHTML='<b>'+m[1]+'</b>'+m[2];
+ b.onclick=function(){modoAtual=m[0];[].forEach.call(el.children,function(x){x.classList.remove('on')});b.classList.add('on');if(rotaL&&sel)document.getElementById('bRota').onclick()};el.appendChild(b)})})();
+function dentro(pt,anel){var x=pt.lng,y=pt.lat,c=false;for(var i=0,j=anel.length-1;i<anel.length;j=i++){var xi=anel[i][0],yi=anel[i][1],xj=anel[j][0],yj=anel[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c}
+var prec=15;
+function profund(pt,anel){var P=xy([pt.lat,pt.lng]),m=1e9;for(var i=0;i<anel.length-1;i++){var A=xy([anel[i][1],anel[i][0]]),B=xy([anel[i+1][1],anel[i+1][0]]),dx=B[0]-A[0],dy=B[1]-A[1],t=((P[0]-A[0])*dx+(P[1]-A[1])*dy)/(dx*dx+dy*dy||1);t=Math.max(0,Math.min(1,t));var d=Math.hypot(P[0]-A[0]-t*dx,P[1]-A[1]-t*dy);if(d<m)m=d}return m}
+function condoDe(pt){for(var k=0;k<itens.length;k++){var g=itens[k].f.geometry,polis=g.type==='Polygon'?[g.coordinates]:g.coordinates;
+ for(var p=0;p<polis.length;p++){if(dentro(pt,polis[p][0])&&profund(pt,polis[p][0])>Math.max(12,prec))return itens[k]}}return null}
+$('bRota').onclick=function(){
+ if(!sel)return;
+ if(!eu){$('fR').style.color='#b45309';$('fR').textContent='Ative o GPS (botão da mira) para traçar a rota até aqui.';return}
+ $('fR').style.color='#2f6fd0';
+ var dono=condoDe(eu),orig=eu,pre='',extra=0;limparRota();rotaL=L.layerGroup().addTo(map);
+ function tr(a,b){L.polyline([a,b],{color:'#2f80ed',weight:2,dashArray:'4 6',opacity:.7,interactive:false,pane:'equip'}).addTo(rotaL)}
+ if(dono===sel){tr(eu,sel.ent);var d0=eu.distanceTo(sel.ent);$('fR').textContent='Você está dentro deste condomínio. A portaria fica a '+fmt(d0)+' (seta preta).';map.fitBounds(L.latLngBounds([eu,sel.ent]).pad(.5),{paddingBottomRight:[0,fich.offsetHeight]});return}
+ if(dono){orig=dono.ent;tr(eu,orig);extra=eu.distanceTo(orig);pre='Saia pela portaria do '+dono.nome+'. '}
+ var r=rotear(orig,sel.ent,dono?dono.entNode:null,sel.entNode,modoAtual);
+ r.solido.forEach(function(l){L.polyline(l,{color:'#2f80ed',weight:5,dashArray:'1 9',lineCap:'round',opacity:.95,interactive:false,pane:'equip'}).addTo(rotaL)});
+ r.tracejado.forEach(function(t){L.polyline(t,{color:'#2f80ed',weight:2,dashArray:'4 6',opacity:.7,interactive:false,pane:'equip'}).addTo(rotaL)});
+ var tot=r.dist+extra,min=Math.max(1,Math.round(tot/MODOS[modoAtual].v));
+ $('fR').textContent=pre+(r.aprox?'Caminho em linha reta, porque as ruas até lá ainda não estão no mapa: ':'Rota '+MODOS[modoAtual].t+': ')+fmt(tot)+' · ~'+min+' min'+((!r.aprox&&r.saltos)?' · parte do caminho é aproximada, pois a rua ainda não está no mapa':'');
+ if(nav){navUI(r,tot,pre)}else map.fitBounds(L.latLngBounds([eu,sel.ent]).pad(.35),{paddingBottomRight:[0,fich.offsetHeight]})};
+function rumo(a,b){return Math.atan2((b[1]-a[1])*KX,(b[0]-a[0])*KY)*180/Math.PI}
+function proxCurva(pts){var q=[pts[0]];for(var i=1;i<pts.length;i++)if(L.latLng(q[q.length-1]).distanceTo(L.latLng(pts[i]))>=4)q.push(pts[i]);
+ var d=0;for(var i=1;i<q.length-1;i++){d+=L.latLng(q[i-1]).distanceTo(L.latLng(q[i]));var a=rumo(q[i-1],q[i]),b=rumo(q[i],q[i+1]),c=((b-a+540)%360)-180;if(Math.abs(c)>=35)return {d:d,c:c}}
+ return null}
+function navUI(r,tot,pre){
+ var g='⬆',t='Siga em frente',aprox=r.aprox||!r.pts;
+ if(!aprox){var k=proxCurva(r.pts);if(k){var lado=k.c>0?'direita':'esquerda';g=k.c>0?'➡':'⬅';t='Em '+fmt(k.d)+', vire à '+lado}else t='Siga em frente até '+(sel.eq?'o local':'a portaria do '+sel.nome)}
+ else{t='Siga em direção '+(sel.eq?'ao local':'à portaria do '+sel.nome)+' (rua ainda não está no mapa)'}
+ if(pre)t=pre+t;
+ $('nG').textContent=g;$('nT').textContent=t;
+ var min=Math.max(1,Math.round(tot/MODOS[modoAtual].v));
+ $('nS').textContent='Faltam '+fmt(tot)+' · ~'+min+' min · '+sel.nome}
+function navFim(msg){nav=false;document.body.classList.remove('nav');$('fR').textContent=msg||'';}
+function navTick(){
+ if(!nav||!eu||!sel)return;
+ if(eu.distanceTo(sel.ent)<25){navFim(sel.eq?'Você chegou: '+sel.nome+' fica aqui perto. 🎉':'Você chegou! A portaria do '+sel.nome+' está aqui perto (seta preta). 🎉');limparRota();map.flyTo(sel.ent,18.5,{duration:.6});return}
+ var agora=Date.now();if(navP&&eu.distanceTo(navP)<4&&agora-navT<8000)return;
+ navP=eu;navT=agora;$('bRota').onclick();map.panTo(eu,{animate:true,duration:.6})}
+$('bIni').onclick=function(){
+ if(!sel)return;
+ if(!navigator.geolocation){alert('Seu aparelho não oferece localização.');return}
+ nav=true;navP=null;document.body.classList.add('nav');
+ $('nG').textContent='⌛';$('nT').textContent='Procurando sua localização…';$('nS').textContent='Deixe o GPS ligado e a tela acesa';
+ if(watch===null)$('bGps').onclick();
+ if(eu){navTick();map.setZoom(Math.max(map.getZoom(),18))}};
+$('bFim').onclick=function(){navFim('');limparRota()};
+
+// camadas de fundo (online) e legenda
+var paneB=map.createPane('fundo');paneB.style.zIndex=200;
+var BASES={
+ simples:{nome:'Mapa simples',sub:'funciona offline',op:.9},
+ ruas:{nome:'Ruas',sub:'precisa de internet',op:.7,url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',att:''},
+ sat:{nome:'Satélite',sub:'precisa de internet',op:.5,url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',att:' · Imagens © Esri, Maxar, Earthstar Geographics'}
+};
+var baseAtual='simples',tl=null,menu=$('menuMapa'),attC=map.attributionControl;
+function trocar(k){
+ if(k!=='simples'&&!navigator.onLine){k='simples'}
+ if(tl){map.removeLayer(tl);tl=null}
+ var b=BASES[k];baseAtual=k;
+ if(b.url){tl=L.tileLayer(b.url,{pane:'fundo',maxZoom:20,maxNativeZoom:19,detectRetina:false}).addTo(map)}
+ document.getElementById('map').style.background=k==='simples'?'':'#e8dcc6';
+ OP=b.op;itens.forEach(function(i){i.lay.setStyle(estilo(i,i===sel))});
+ if(attC){attC._attributions={};attC.addAttribution('© colaboradores do OpenStreetMap · GeoPortal DF'+(b.att||''))}
+ montaMenu()}
+function montaMenu(){
+ menu.innerHTML='';
+ Object.keys(BASES).forEach(function(k){var b=BASES[k],e=document.createElement('button');e.className=k===baseAtual?'on':'';
+  e.disabled=(k!=='simples'&&!navigator.onLine);e.innerHTML=b.nome+'<small>'+(e.disabled?'sem internet agora':b.sub)+'</small>';
+  e.onclick=function(){trocar(k);menu.style.display='none'};menu.appendChild(e)});
+ var l=document.createElement('div');l.style.cssText='border-top:1px solid #eee;margin-top:6px;padding:8px 10px 4px;font:600 11px Montserrat;line-height:1';
+ var lin='display:flex;align-items:center;gap:8px;margin:5px 0';
+ var h='<div style="font-weight:800;margin-bottom:8px;opacity:.6;letter-spacing:.5px">LEGENDA</div>';
+ Object.keys(EQ).filter(function(k){return k!=='Outros'}).forEach(function(k){h+='<div style="'+lin+'">'+icone(k,22)+(k==='Academia'?'Academia ao ar livre':k==='Transporte'?'Transporte <span style="opacity:.6;font-weight:600">(paradas: em breve)</span>':k)+'</div>'});
+ h+='<div style="'+lin+'"><div class="ent" style="width:22px;height:22px;line-height:18px">&#8594;</div>Portaria (entrada)</div>';
+ h+='<div style="'+lin+'"><span style="width:22px;height:6px;border-radius:3px;background:#ffe08a;border:2px solid #c79a2e;box-sizing:content-box"></span>Avenida principal</div>';
+ h+='<div style="'+lin+'"><span style="width:26px;border-top:3px dotted #2f80ed"></span>Caminho aproximado (rua ainda não está no mapa)</div>';
+ h+='<div style="'+lin+'"><span style="width:26px;border-top:3px dashed #b9a47c"></span>Rua prevista no projeto (pode não estar aberta)</div>';
+ l.innerHTML=h;menu.appendChild(l)}
+$('bMapa').onclick=function(){montaMenu();menu.style.display=menu.style.display==='block'?'none':'block'};
+map.on('click',function(){menu.style.display='none'});
+window.addEventListener('offline',function(){if(baseAtual!=='simples')trocar('simples')});
+montaMenu();
+
+// sobre
+$('bSobre').onclick=function(){$('sobre').style.display='block'};$('sFecha').onclick=function(){$('sobre').style.display='none'};
+$('mail').href='mailto:brunomoraes98_@outlook.com?subject='+encodeURIComponent('Sugestão - Mapa Itapoã Parque')+'&body='+encodeURIComponent('Condomínio / quadra / conjunto:\nO que está errado ou faltando:\n');
+
+// offline
+var selo=$('selo');
+function st(){if(!('serviceWorker' in navigator)){selo.textContent='Offline indisponível';return}
+ navigator.serviceWorker.ready.then(function(){selo.className=navigator.onLine?'ok':'off';selo.textContent=navigator.onLine?'Mapa salvo no celular':'Offline: mapa salvo no celular'})}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(st).catch(function(){selo.textContent='Offline indisponível'});
+window.addEventListener('online',st);window.addEventListener('offline',st);
+window.__app={eqItens:eqItens,navTick:navTick,navStart:function(){$('bIni').onclick()},condoDe:condoDe,abrir:abrir,itens:itens,map:map,rotear:rotear,setEu:function(ll){eu=L.latLng(ll)}};
+})();
+</script>
+</body>
+</html>
